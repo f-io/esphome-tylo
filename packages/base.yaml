@@ -80,8 +80,8 @@ sensor:
       name: "Max Bath Temperature"
 
   - platform: sauna360
-    overheating_pcb_limit:
-      name: "Overheating PCB Limit"
+    pcb_temperature:
+      name: "PCB Temperature"
 
   - platform: sauna360
     session_uptime:

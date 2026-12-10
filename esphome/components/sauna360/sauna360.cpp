@@ -25,6 +25,41 @@ namespace sauna360 {
 
 static const char *TAG = "sauna360";
 
+static const char *const ERROR_TEXTS[] = {
+    nullptr,
+    "Temperature sensor not connected or faulty",
+    "Steam tank temperature sensor not connected or faulty",
+    "Heater circuit board overheated",
+    "Tank level electrodes short-circuited",
+    "Steam tank overfull level electrodes not working",
+    "Contact lost with control panel node",
+    "Contact lost with temperature/humidity sensor node",
+    "Steam tank overheated",
+    "Real-time clock communication error",
+    nullptr,
+    "Fault emptying the steam tank, switch off power and service",
+    "Level electrodes not working, mid failure",
+    nullptr,
+    nullptr,
+    "Contact lost with relay board node",
+    "Temperature cut-out activated, must be reset",
+    nullptr,
+    "Too many slave units connected",
+    "Door open for more than 5 minutes while running",
+    "Door has been opened, check sauna",
+};
+
+static std::string hex_dump(const std::vector<uint8_t> &data) {
+  std::string out;
+  out.reserve(data.size() * 3);
+  char buf[4];
+  for (size_t i = 0; i < data.size(); i++) {
+    snprintf(buf, sizeof(buf), i ? ".%02X" : "%02X", data[i]);
+    out += buf;
+  }
+  return out;
+}
+
 void SAUNA360Component::setup() {
   // Cross-core safe TX queue (producers: main task + RX task, consumer: RX task)
   this->tx_queue_ = xQueueCreate(8, sizeof(TxFrame));
@@ -259,13 +294,13 @@ void SAUNA360Component::handle_packet_(std::vector<uint8_t> packet) {
 
   if (from_panel) {
     ESP_LOGD(TAG, "%s [ HEATER <-- PANEL ] CODE %04X DATA 0x%08X",
-             format_hex_pretty(packet).c_str(), code, (unsigned)data);
+             hex_dump(packet).c_str(), code, (unsigned)data);
     packet.clear();
     return;
   }
 
   ESP_LOGD(TAG, "%s [ HEATER --> PANEL ] CODE %04X DATA 0x%08X",
-           format_hex_pretty(packet).c_str(), code, (unsigned)data);
+           hex_dump(packet).c_str(), code, (unsigned)data);
 
   switch (code) {
   case 0x3400:
@@ -277,7 +312,7 @@ void SAUNA360Component::handle_packet_(std::vector<uint8_t> packet) {
     this->process_bath_time(data);
     break;
   case 0x4003:
-    this->process_pcb_limit(data);
+    this->process_pcb_temperature(data);
     break;
   case 0x4200:
     this->process_datetime(data);
@@ -447,11 +482,11 @@ void SAUNA360Component::process_bath_time(uint32_t data) {
                : "");
 }
 
-void SAUNA360Component::process_pcb_limit(uint32_t data) {
-  int overheating_pcb_limit = ((data >> 11) & 0x00007FF) / 18;
-  this->overheating_pcb_limit_received_hex_ = ((data) & 0x007FFFFF);
+void SAUNA360Component::process_pcb_temperature(uint32_t data) {
+  int pcb_temperature = ((data >> 11) & 0x00007FF) / 18;
+  this->pcb_temperature_received_hex_ = ((data) & 0x007FFFFF);
   for (auto &listener : listeners_) {
-    listener->on_overheating_pcb_limit(overheating_pcb_limit);
+    listener->on_pcb_temperature(pcb_temperature);
   }
 }
 
@@ -760,33 +795,40 @@ void SAUNA360Component::process_door_error(uint32_t data) {
   for (auto &listener : listeners_) {
     listener->on_ready_status((~data) & 1);
   }
-  if (data == 0x00060001) {
-    std::string value = "Operation blocked by not allowed start";
-    for (auto &listener : listeners_) {
-      listener->on_heater_state(value);
-    }
+  if ((data & 0xFF) == 0) {
+    return;
+  }
+  const uint8_t number = (data >> 16) & 0xFF;
+  const char *text = number < sizeof(ERROR_TEXTS) / sizeof(ERROR_TEXTS[0])
+                         ? ERROR_TEXTS[number]
+                         : nullptr;
+  if (text == nullptr) {
+    ESP_LOGI(TAG, "Unknown error payload: 0x%08X", (unsigned)data);
+    return;
+  }
+
+  std::string value = "Error " + std::to_string(number) + ": ";
+  if ((data & 0xFF) == 0x01) {
+    value += "Start blocked, ";
+  }
+  value += text;
+  for (auto &listener : listeners_) {
+    listener->on_heater_state(value);
+  }
+
+  switch (data) {
+  case 0x00060001:
     this->create_send_data_(0x07, 0xB000, 0x00060101);
-  }
-  if (data == 0x00130001) {
-    std::string value = "Operation blocked by not allowed start";
-    for (auto &listener : listeners_) {
-      listener->on_heater_state(value);
-    }
+    break;
+  case 0x00130001:
     this->create_send_data_(0x07, 0xB000, 0x00130101);
-  }
-  if (data == 0x00130003) {
-    std::string value = "Door opened too long, bath cancelled";
-    for (auto &listener : listeners_) {
-      listener->on_heater_state(value);
-    }
+    break;
+  case 0x00130003:
     this->create_send_data_(0x07, 0xB000, 0x00130103);
-  }
-  if (data == 0x00140003) {
-    std::string value = "Door has been open, check sauna";
-    for (auto &listener : listeners_) {
-      listener->on_heater_state(value);
-    }
+    break;
+  case 0x00140003:
     this->create_send_data_(0x07, 0xB000, 0x00140000);
+    break;
   }
 }
 
@@ -964,9 +1006,8 @@ void SAUNA360Component::set_humidity_percent_number(float value) {
 
 void SAUNA360Component::create_send_data_(uint8_t type, uint16_t code,
                                           uint32_t data) {
-  ESP_LOGD(TAG, "CREATING SEND DATA TYPE:%s CODE:%s DATA:%s",
-           format_hex_pretty(type).c_str(), format_hex_pretty(code).c_str(),
-           format_hex_pretty(data).c_str());
+  ESP_LOGD(TAG, "CREATING SEND DATA TYPE:%02X CODE:%04X DATA:%08X", type, code,
+           (unsigned)data);
 
   std::vector<uint8_t> packet = {0x40, type};
   std::array<uint8_t, 2> code_array = decode_value(code);

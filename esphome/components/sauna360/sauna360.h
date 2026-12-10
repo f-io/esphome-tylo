@@ -45,7 +45,7 @@ public:
   virtual void on_bath_time_setting(uint16_t) {};
   virtual void on_total_uptime(uint32_t) {};
   virtual void on_max_bath_temperature(uint16_t) {};
-  virtual void on_overheating_pcb_limit(uint16_t) {};
+  virtual void on_pcb_temperature(uint16_t) {};
   virtual void on_heater_status(bool) {};
   virtual void on_heater_state(const std::string &state) {};
   virtual void on_light_status(bool) {};
@@ -65,7 +65,6 @@ class SAUNA360Component : public uart::UARTDevice, public Component {
   SUB_NUMBER(bath_time)
   SUB_NUMBER(bath_temperature)
   SUB_NUMBER(max_bath_temperature)
-  SUB_NUMBER(overheating_pcb_limit)
   SUB_NUMBER(humidity_step)
   SUB_NUMBER(humidity_percent)
 #endif
@@ -112,7 +111,7 @@ public:
 
   void process_heater_status(uint32_t data);
   void process_bath_time(uint32_t data);
-  void process_pcb_limit(uint32_t data);
+  void process_pcb_temperature(uint32_t data);
   void process_temperature(uint32_t data);
   void process_heater_error(uint32_t data);
   void process_relay_bitmap(uint32_t data);
@@ -155,7 +154,7 @@ protected:
   uint32_t setpoint_temperature_received_hex_{0};
   uint32_t bath_time_received_hex_{0};
   uint32_t max_bath_temperature_received_hex_{0};
-  uint32_t overheating_pcb_limit_received_hex_{0};
+  uint32_t pcb_temperature_received_hex_{0};
   uint32_t humidity_received_hex_{0};
   uint32_t bath_type_priority_received_hex_{0};
   uint32_t last_humidity_step_set_ms_{0};

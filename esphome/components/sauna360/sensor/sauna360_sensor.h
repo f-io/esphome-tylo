@@ -71,13 +71,13 @@ public:
     }
   }
 
-  void set_overheating_pcb_limit_sensor(sensor::Sensor *s) {
-    this->overheating_pcb_limit_sensor_ = s;
+  void set_pcb_temperature_sensor(sensor::Sensor *s) {
+    this->pcb_temperature_sensor_ = s;
   }
-  void on_overheating_pcb_limit(uint16_t v) override {
-    if (this->overheating_pcb_limit_sensor_ != nullptr) {
-      if (this->overheating_pcb_limit_sensor_->get_state() != v)
-        this->overheating_pcb_limit_sensor_->publish_state(v);
+  void on_pcb_temperature(uint16_t v) override {
+    if (this->pcb_temperature_sensor_ != nullptr) {
+      if (this->pcb_temperature_sensor_->get_state() != v)
+        this->pcb_temperature_sensor_->publish_state(v);
     }
   }
 
@@ -129,7 +129,7 @@ protected:
   sensor::Sensor *bath_time_setting_sensor_{nullptr};
   sensor::Sensor *total_uptime_sensor_{nullptr};
   sensor::Sensor *max_bath_temperature_sensor_{nullptr};
-  sensor::Sensor *overheating_pcb_limit_sensor_{nullptr};
+  sensor::Sensor *pcb_temperature_sensor_{nullptr};
   sensor::Sensor *setting_humidity_step_sensor_{nullptr};
   sensor::Sensor *setting_humidity_percent_sensor_{nullptr};
   sensor::Sensor *water_tank_level_sensor_{nullptr};

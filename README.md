@@ -10,8 +10,8 @@ This interface was developed for and validated with the **Tylö Sense Pure** (Pu
 
 Last tested with:
 
-- **ESPHome:** 2026.9.1
-- **Framework:** ESP-IDF 5.5.5
+- **ESPHome:** 2026.11.2
+- **Framework:** ESP-IDF 5.5.6
 - **Target:** ESP32-S3 (esp32-s3-devkitc-1)
 
 Other ESPHome versions may work, but are not guaranteed to be fully compatible.
@@ -28,6 +28,8 @@ This project utilizes an **ESP32-S3 (ESP32-S3-WROOM-1)** paired with an external
 ### Door Sensor
 
 The door sensor used in this project is an **ABUS FU7350W**.
+
+The heater does not send a continuous door state on the bus. An open door only shows up as error 19 (door open for more than 5 minutes while running) or error 20 (door has been opened, check sauna).
 
 ### External Switch
 
@@ -357,7 +359,7 @@ As such, the list may not be complete or fully accurate. Further testing and val
 <tr>
 <td><code>0x4003</code></td>
 <td>Both</td>
-<td><strong>Overheating PCB Limit</strong></td>
+<td><strong>PCB Temperature</strong></td>
 </tr>
 <tr>
 <td><code>0x4200</code></td>

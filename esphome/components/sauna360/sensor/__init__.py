@@ -27,7 +27,7 @@ CONF_REMAINING_TIME = "remaining_time"
 CONF_SETTING_BATH_TIME = "setting_bath_time"
 CONF_TOTAL_UPTIME = "total_uptime"
 CONF_MAX_BATH_TEMPERATURE = "max_bath_temperature"
-CONF_OVERHEATING_PCB_LIMIT = "overheating_pcb_limit"
+CONF_PCB_TEMPERATURE = "pcb_temperature"
 CONF_SETTING_HUMIDITY_STEP = "setting_humidity_step"
 CONF_SETTING_HUMIDITY = "setting_humidity"
 CONF_WATER_TANK_LEVEL = "water_tank_level"
@@ -77,12 +77,12 @@ CONFIG_SCHEMA = cv.All(
                 state_class=STATE_CLASS_MEASUREMENT,
                 icon="mdi:thermometer-high",
             ),
-            cv.Optional(CONF_OVERHEATING_PCB_LIMIT): sensor.sensor_schema(
+            cv.Optional(CONF_PCB_TEMPERATURE): sensor.sensor_schema(
                 unit_of_measurement=UNIT_CELSIUS,
                 accuracy_decimals=0,
                 device_class=DEVICE_CLASS_TEMPERATURE,
                 state_class=STATE_CLASS_MEASUREMENT,
-                icon="mdi:thermometer-alert",
+                icon="mdi:thermometer",
             ),
             cv.Optional(CONF_SETTING_HUMIDITY_STEP): sensor.sensor_schema(
                 accuracy_decimals=0,
@@ -135,9 +135,9 @@ async def to_code(config):
     if CONF_MAX_BATH_TEMPERATURE in config:
         sens = await sensor.new_sensor(config[CONF_MAX_BATH_TEMPERATURE])
         cg.add(var.set_max_bath_temperature_sensor(sens))
-    if CONF_OVERHEATING_PCB_LIMIT in config:
-        sens = await sensor.new_sensor(config[CONF_OVERHEATING_PCB_LIMIT])
-        cg.add(var.set_overheating_pcb_limit_sensor(sens))
+    if CONF_PCB_TEMPERATURE in config:
+        sens = await sensor.new_sensor(config[CONF_PCB_TEMPERATURE])
+        cg.add(var.set_pcb_temperature_sensor(sens))
     if CONF_SETTING_HUMIDITY_STEP in config:
         sens = await sensor.new_sensor(config[CONF_SETTING_HUMIDITY_STEP])
         cg.add(var.set_setting_humidity_step_sensor(sens))
